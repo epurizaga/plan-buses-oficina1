@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plan de buses · Oficina 1</title>
+<link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="app.css">
+</head><body>
+
+<!-- ============ INGRESO ============ -->
+<div id="auth" class="auth-wrap" hidden>
+  <div class="auth-card">
+    <div class="auth-logo">🚌</div>
+    <h1>Plan de movilidad · Oficina 1</h1>
+    <p class="auth-sub">Acceso restringido. Ingresa con tu cuenta.</p>
+    <div class="seg" id="authSeg"><button type="button" data-m="in" class="on">Ingresar</button><button type="button" data-m="up">Crear cuenta</button></div>
+    <div class="fld"><label for="aEmail">Correo</label><input id="aEmail" type="email" autocomplete="email" placeholder="tu@correo.com"></div>
+    <div class="fld"><label for="aPass">Contraseña</label><input id="aPass" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres"></div>
+    <div id="authMsg" class="auth-msg" role="alert"></div>
+    <button id="authGo" class="primary big" type="button">Ingresar</button>
+    <p class="auth-foot">Las cuentas nuevas quedan <b>pendientes</b> hasta que un administrador las apruebe.</p>
+  </div>
+</div>
+
+<div id="pending" class="auth-wrap" hidden>
+  <div class="auth-card">
+    <div class="auth-logo">⏳</div>
+    <h1>Cuenta pendiente de aprobación</h1>
+    <p class="auth-sub">Tu registro (<b id="pendMail"></b>) fue recibido. Un administrador debe darte acceso antes de que puedas ver los datos.</p>
+    <button id="pendRefresh" class="primary big" type="button">Ya me aprobaron · Revisar</button>
+    <button id="pendOut" class="ghost big" type="button">Cerrar sesión</button>
+  </div>
+</div>
+
+<!-- ============ APLICACIÓN ============ -->
+<div id="app" hidden>
+<header>
+  <div><h1>Plan de movilidad · Oficina 1</h1><div class="sub">2 buses, ida y vuelta · datos en tiempo real desde la base de datos</div></div>
+  <div class="actions">
+    <button id="btnReload" class="primary" title="Volver a leer la base de datos y recalcular">↻ Actualizar datos</button>
+    <span class="who"><span id="whoMail"></span><span id="whoRol" class="badge"></span></span>
+    <button id="btnOut" title="Cerrar sesión">Salir</button>
+  </div>
+</header>
+<nav id="mainnav" class="mainnav">
+  <button data-view="dash" class="on">📍 Dashboard</button>
+  <button data-view="personas">👥 Personas</button>
+  <button data-view="catalogos">🗂️ Catálogos</button>
+  <button data-view="modelo">🧩 Modelo de datos</button>
+  <button data-view="usuarios" data-admin="1">🔐 Usuarios<span id="pendCount" class="dotcount" hidden></span></button>
+  <button data-view="auditoria" data-admin="1">📜 Auditoría</button>
+</nav>
+
+<section id="view-dash" class="view">
+<div id="status" class="busy">Cargando datos…</div>
+<div id="kpis"></div>
+<button type="button" id="btnToggleFilters" class="toggleFilters" aria-expanded="true">Ocultar búsqueda y filtros</button>
+  <div class="layout" id="mainLayout">
+<aside>
+  <h3>Buscar</h3><input type="text" id="q" placeholder="Nombre, distrito o área…">
+  <h3>Tipo de colaborador</h3>
+  <label><input type="checkbox" data-tipo="Empleado" checked><i class="dot" style="background:#1E6FD9"></i>Empleados</label>
+  <label><input type="checkbox" data-tipo="Trainee" checked><i class="dot" style="background:#E53935"></i>Trainees</label>
+  <h3>Movilidad propia</h3>
+  <label><input type="radio" name="mob" value="all" checked> Todos</label>
+  <label><input type="radio" name="mob" value="only"> Solo con movilidad propia (raya)</label>
+  <label><input type="radio" name="mob" value="none"> Sin movilidad propia</label>
+  <h3>Ruta</h3>
+  <label><input type="checkbox" data-ruta="A" checked><i class="dot" style="background:#7B1FA2"></i>Ruta A · Norte</label>
+  <label><input type="checkbox" data-ruta="B" checked><i class="dot" style="background:#00796B"></i>Ruta B · Sur / Centro</label>
+  <h3>Paradero</h3><select id="fStop"></select>
+  <h3>Distancia al paradero</h3>
+  <label><input type="checkbox" data-acc="1" checked> ≤ 1 km</label>
+  <label><input type="checkbox" data-acc="2" checked> 1 – 2,5 km</label>
+  <label><input type="checkbox" data-acc="3" checked> &gt; 2,5 km (requiere alimentador)</label>
+  <label><input type="checkbox" data-acc="D" checked> Directo a la oficina (sin bus)</label>
+  <h3>Cómo se desplaza hoy</h3><div class="box" id="fModo"></div>
+  <h3>Distrito de residencia</h3><div class="box" id="fDist"></div>
+  <button class="mini" id="allDist">Todos</button> <button class="mini" id="noDist">Ninguno</button>
+  <div style="margin-top:10px"><button id="btnClear" style="width:100%">Restablecer filtros</button></div>
+  <details open><summary>Capas del mapa</summary>
+    <label><input type="checkbox" id="vNames" checked> Nombres de colaboradores</label>
+    <label><input type="checkbox" id="vAv" checked> Nombres de avenidas</label>
+    <label><input type="checkbox" id="vLinks" checked> Líneas al paradero</label>
+    <label><input type="checkbox" id="vCards" checked> Fichas de paraderos</label>
+    <label><input type="checkbox" id="vDist" checked> Nombres de distritos</label>
+    <h3>Sentido</h3>
+    <label><input type="radio" name="mode" value="ida" checked> Ida (casa → oficina)</label>
+    <label><input type="radio" name="mode" value="vuelta"> Vuelta (oficina → casa)</label>
+    <h3>Tamaño del texto <span id="vFsV" style="float:right;text-transform:none">130%</span></h3><input type="range" id="vFs" min="60" max="200" value="130" style="width:100%">
+  </details>
+  <details><summary>Parámetros del cálculo</summary>
+    <div class="row2" style="margin-top:6px">
+      <label>% más cercano<input type="number" id="pPct" value="80" min="10" max="100"></label>
+      <label>Margen asientos %<input type="number" id="pMar" value="12" min="0" max="50"></label>
+      <label>Llegada a oficina<input type="time" id="pArr" value="08:45"></label>
+      <label>Salida de oficina<input type="time" id="pDep" value="17:35"></label>
+      <label>Veloc. ida (km/h)<input type="number" id="pVam" value="15" min="5" max="60" step="0.5"></label>
+      <label>Veloc. vuelta (km/h)<input type="number" id="pVpm" value="13" min="5" max="60" step="0.5"></label>
+      <label>Min. por parada<input type="number" id="pDw" value="2" min="0" max="10" step="0.5"></label>
+      <label>Máx. a bordo (min)<input type="number" id="pMax" value="90" min="30" max="180"></label>
+      <label>Paradas ruta A<select id="pKA"><option value="auto" selected>Automático</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+      <label>Paradas ruta B<select id="pKB"><option value="auto" selected>Automático</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+      <label style="grid-column:span 2">Latitud que separa Norte (A) / Sur (B)<input type="number" id="pCut" value="-12.0445" step="0.001"></label>
+    </div>
+    <button id="btnCalc" class="primary" style="width:100%;margin-top:8px">Recalcular</button>
+  </details>
+</aside>
+<div>
+  <div id="mapcard">
+    <div class="mtool">
+      <button id="zIn" title="Acercar">＋</button><button id="zOut" title="Alejar">－</button><button id="zFit">Ajustar</button><button id="zFull">Pantalla completa</button>
+      <span class="sp"></span>
+      <span class="leg"><span><i class="dot" style="background:#1E6FD9"></i>Empleado</span><span><i class="dot" style="background:#E53935"></i>Trainee</span><span><i class="dot" style="background:#1E6FD9"></i><span class="ul">▁</span> Movilidad propia</span><span style="color:#7B1FA2">━ Ruta A</span><span style="color:#00796B">━ Ruta B</span><span>Rueda: zoom · arrastrar: mover · clic en paradero: filtrar</span></span>
+    </div>
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="tip"></div>
+  </div>
+</div>
+</div>
+<section class="tabs">
+  <div class="tabbar">
+    <button class="tabbtn on" data-tab="pax">Pasajeros (<span id="cntPax">0</span>)</button>
+    <button class="tabbtn" data-tab="stops">Paraderos y horarios</button>
+    <button class="tabbtn" data-tab="excl">Excluidos (<span id="cntExcl">0</span>)</button>
+    <span class="sp"></span><button class="exp" id="btnCsv">Exportar CSV (filtrado)</button>
+  </div>
+  <div class="pane" id="pane-pax"><div id="tPax"></div></div>
+  <div class="pane" id="pane-stops" style="display:none"><div id="tStops"></div></div>
+  <div class="pane" id="pane-excl" style="display:none"><div id="tExcl"></div></div>
+</section>
+</section>
+
+<section id="view-personas" class="view page" hidden>
+  <div class="page-head">
+    <div><h2>Personas</h2><p class="muted">Empleados y trainees anonimizados. No se guardan nombres reales: cada persona tiene un código (Empleado N / Trainee N).</p></div>
+    <button id="pNew" class="primary" data-admin-only="1">＋ Nueva persona</button>
+  </div>
+  <div class="toolbar">
+    <input id="pQ" type="search" placeholder="Buscar código, área o distrito…">
+    <select id="pTipo"></select><select id="pArea"></select><select id="pDist"></select><select id="pModo"></select>
+    <select id="pEstado"><option value="">Todos los estados</option><option value="1">Trabaja</option><option value="0">Ya no trabaja</option></select>
+    <button id="pClear" class="ghost">Limpiar</button>
+  </div>
+  <div class="card tablecard"><div id="pTable"></div></div>
+  <div class="pager" id="pPager"></div>
+</section>
+
+<section id="view-catalogos" class="view page" hidden>
+  <div class="page-head"><div><h2>Catálogos</h2><p class="muted">Listas que alimentan a las personas. Una opción en uso no se puede eliminar, así se evitan datos huérfanos.</p></div></div>
+  <div id="catGrid" class="catgrid"></div>
+</section>
+
+<section id="view-modelo" class="view page" hidden>
+  <div class="page-head"><div><h2>Modelo de datos</h2><p class="muted">Base de datos relacional en Supabase (PostgreSQL). Cada flecha es una llave foránea: <b>1</b> registro del catálogo se relaciona con <b>N</b> personas.</p></div></div>
+  <div class="card" style="padding:12px"><div id="erWrap"></div></div>
+  <div id="erStats" class="stats"></div>
+</section>
+
+<section id="view-usuarios" class="view page" hidden>
+  <div class="page-head"><div><h2>Usuarios y permisos</h2><p class="muted"><b>Administrador</b>: ve y modifica todo · <b>Lector</b>: solo ve · <b>Pendiente</b>: sin acceso hasta ser aprobado.</p></div></div>
+  <div class="card tablecard"><div id="uTable"></div></div>
+</section>
+
+<section id="view-auditoria" class="view page" hidden>
+  <div class="page-head"><div><h2>Auditoría</h2><p class="muted">Quién cambió qué y cuándo (últimos 300 movimientos). Se registra automáticamente desde la base de datos.</p></div>
+    <select id="aTabla"><option value="">Todas las tablas</option></select></div>
+  <div class="card tablecard"><div id="aTable"></div></div>
+</section>
+</div>
+
+<div id="toasts"></div><div id="modalRoot"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="mapdata.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script src="admin.js"></script>
+</body></html>
